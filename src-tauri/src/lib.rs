@@ -5,7 +5,7 @@ use steamworks::{
     Client, GameLobbyJoinRequested, LobbyChatUpdate, LobbyId, LobbyType, P2PSessionRequest,
     SendType,
 };
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 struct SteamCtx {
     client: Client,
@@ -169,13 +169,6 @@ fn steam_leave_lobby(state: State<AppState>, app: AppHandle) -> Result<(), Strin
         .ok_or_else(|| "Steam is not initialized".to_string())?;
     let prev = ctx.lobby.lock().ok().and_then(|mut g| g.take());
     if let Some(lobby_id) = prev {
-        let my_id = ctx.client.user().steam_id();
-        let networking = ctx.client.networking();
-        for member in ctx.client.matchmaking().lobby_members(lobby_id) {
-            if member != my_id {
-                networking.close_p2p_session(member);
-            }
-        }
         ctx.client.matchmaking().leave_lobby(lobby_id);
     }
     let _ = app.emit("steam-lobby-members", Vec::<MemberInfo>::new());
@@ -227,7 +220,7 @@ fn steam_send_packet(payload: String, reliable: bool, state: State<AppState>) ->
     let bytes = payload.as_bytes();
     for member in ctx.client.matchmaking().lobby_members(lobby_id) {
         if member != my_id {
-            networking.send_p2p_packet(member, send_type, bytes);
+            networking.send_p2p_packet(member, send_type.clone(), bytes);
         }
     }
     Ok(())
